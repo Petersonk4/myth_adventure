@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Another Fine Refund</title>
+<script>
+  // Apply the saved look before the page paints, so it doesn't flash.
+  document.documentElement.dataset.theme =
+    localStorage.getItem("myth_adventure.theme") || "default";
+</script>
+<style>
+  /* Themes. "default" is the original warm dark look; the others imitate
+     old screens. The choice is saved in localStorage. */
+  :root, [data-theme="default"] {
+    --bg: #1b1a17;
+    --fg: #e8e2d0;
+    --dim: #9a937f;
+    --accent: #e0a84a;
+    --panel: #24221e;
+    --border: #4a463d;
+    --glow: none;
+    --radius: 6px;
+  }
+  [data-theme="green"] {         /* green phosphor monochrome terminal */
+    --bg: #000;
+    --fg: #33ff33;
+    --dim: #1f9f1f;
+    --accent: #aaffaa;
+    --panel: #020802;
+    --border: #1a5c1a;
+    --glow: 0 0 3px rgba(51, 255, 51, 0.55);
+    --radius: 2px;
+  }
+  [data-theme="amber"] {         /* amber phosphor monochrome terminal */
+    --bg: #000;
+    --fg: #ffb000;
+    --dim: #a87400;
+    --accent: #ffd98a;
+    --panel: #080500;
+    --border: #5c4000;
+    --glow: 0 0 3px rgba(255, 176, 0, 0.5);
+    --radius: 2px;
+  }
+  [data-theme="coco"] {          /* TRS-80 Color Computer: dark text on green, black border */
+    --bg: #000;
+    --fg: #062b06;
+    --dim: #0d5c0d;
+    --accent: #000;
+    --panel: #1fd21f;
+    --border: #0d5c0d;
+    --glow: none;
+    --radius: 0;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font: 15px/1.45 ui-monospace, "SFMono-Regular", "DejaVu Sans Mono", Menlo, Consolas, monospace;
+    display: flex;
+    justify-content: center;
+    gap: 1rem;
+  }
+  main {
+    width: 100%;
+    max-width: calc(80ch + 4rem);  /* the game wraps at 78 columns */
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    padding: 1rem;
+  }
+  #log {
+    flex: 1;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    padding: 0.75rem 1rem;
+    background: var(--panel);
+    border-radius: var(--radius);
+    text-shadow: var(--glow);
+  }
+  #log .cmd { color: var(--accent); }
+  [data-theme="coco"] #log .cmd { font-weight: bold; }
+  #log .sys { color: var(--dim); font-style: italic; }
+  form {
+    display: flex;
+    gap: 0.5rem;
+    margin-top: 0.75rem;
+    align-items: center;
+  }
+  form label { color: var(--accent); }
+  #cmd, button {
+    font: inherit;
+    color: var(--fg);
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    text-shadow: var(--glow);
+    padding: 0.4rem 0.6rem;
+  }
+  #cmd { flex: 1; }
+  #cmd:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  button { cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  #cmd::placeholder { color: var(--dim); opacity: 1; }
+  #looks {
+    order: 1;
+    align-self: flex-start;
+    margin: 1rem 0 0;
+    padding: 0.5rem 0.75rem 0.75rem;
+    width: 15rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    color: var(--dim);
+  }
+  #looks legend { padding: 0 0.3rem; color: var(--fg); }
+  #looks label { display: block; padding: 0.15rem 0; cursor: pointer; }
+  #looks label:hover { color: var(--fg); }
+  #looks input { accent-color: var(--accent); }
+  [data-theme="coco"] #looks { border-color: #1fd21f; color: #1fd21f; }
+  [data-theme="coco"] #looks legend,
+  [data-theme="coco"] #looks label:hover { color: #7dff7d; }
+  [data-theme="coco"] #looks input { accent-color: #1fd21f; }
+  [data-theme="coco"] form label { color: #1fd21f; }
+  [data-theme="coco"] #cmd:focus { outline-color: #7dff7d; }
+  /* Narrow screens: the picker goes above the game as one row. */
+  @media (max-width: 62rem) {
+    body { flex-direction: column; gap: 0; }
+    main { margin: 0 auto; min-height: 0; flex: 1; }
+    #looks { order: 0; width: auto; margin: 0.5rem 1rem 0; display: flex; flex-wrap: wrap; gap: 0 1rem; align-self: stretch; }
+    #looks legend { float: left; }
+  }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<fieldset id="looks">
+  <legend>Screen</legend>
+  <label><input type="radio" name="theme" value="default"> Default (warm dark)</label>
+  <label><input type="radio" name="theme" value="green"> Green phosphor</label>
+  <label><input type="radio" name="theme" value="amber"> Amber phosphor</label>
+  <label><input type="radio" name="theme" value="coco"> TRS-80 CoCo</label>
+</fieldset>
+<main>
+  <div id="log" role="log" aria-live="polite"><span class="sys">Loading Python (Pyodide)... this takes a few seconds the first time.</span></div>
+  <form id="prompt" autocomplete="off">
+    <label for="cmd">&gt;</label>
+    <input id="cmd" type="text" spellcheck="false" autocapitalize="off" disabled
+           aria-label="Command" placeholder="type a command, e.g. help">
+    <button id="again" type="button" hidden>Play again</button>
+  </form>
+</main>
+
+<!-- Pinned Pyodide release; bump the version in both places together. -->
+<script src="https://cdn.jsdelivr.net/pyodide/v314.0.8/full/pyodide.js"></script>
+<script>
+const PYODIDE_INDEX = "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/";
+const SAVE_KEY = "myth_adventure.myth_save.json";
+
+const log = document.getElementById("log");
+const input = document.getElementById("cmd");
+const form = document.getElementById("prompt");
+const again = document.getElementById("again");
+
+const history = [];
+let histPos = 0;
+let shell = null;
+
+function append(text, cls) {
+  const span = document.createElement("span");
+  if (cls) span.className = cls;
+  span.textContent = text;
+  log.appendChild(span);
+  log.scrollTop = log.scrollHeight;
+}
+
+// Copy the game's save file from Pyodide's in-memory filesystem to
+// localStorage, so a save survives a page reload.
+function mirrorSave() {
+  const text = shell.read_save();
+  if (text != null && text !== localStorage.getItem(SAVE_KEY)) {
+    localStorage.setItem(SAVE_KEY, text);
+  }
+}
+
+function setPlaying(playing) {
+  input.disabled = !playing;
+  again.hidden = playing;
+  (playing ? input : again).focus();
+}
+
+function newGame() {
+  log.textContent = "";
+  append(shell.start());
+  setPlaying(true);
+}
+
+async function fetchText(url) {
+  const resp = await fetch(url);
+  if (!resp.ok) throw new Error(`${url}: HTTP ${resp.status}`);
+  return resp.text();
+}
+
+async function boot() {
+  const pyodide = await loadPyodide({ indexURL: PYODIDE_INDEX });
+  const [game, shellSrc] = await Promise.all([
+    fetchText("../myth_adventure.py"),
+    fetchText("shell.py"),
+  ]);
+  const dir = "/home/pyodide/game";
+  pyodide.FS.mkdirTree(dir);
+  pyodide.FS.writeFile(`${dir}/myth_adventure.py`, game);
+  pyodide.FS.writeFile(`${dir}/shell.py`, shellSrc);
+  pyodide.runPython(`import os, sys; sys.path.insert(0, ${JSON.stringify(dir)}); os.chdir(${JSON.stringify(dir)})`);
+  shell = pyodide.pyimport("shell");
+
+  const saved = localStorage.getItem(SAVE_KEY);
+  if (saved != null) shell.write_save(saved);
+
+  newGame();
+}
+
+form.addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  if (input.disabled) return;
+  const line = input.value;
+  input.value = "";
+  if (line.trim()) history.push(line);
+  histPos = history.length;
+
+  append("\n> " + line + "\n", "cmd");
+  const result = shell.handle_line(line);
+  const [text, alive] = result.toJs();
+  result.destroy();
+  append(text);
+  mirrorSave();
+  if (!alive) {
+    append("\n[Game over. Press Play again to start a new game.]\n", "sys");
+    setPlaying(false);
+  }
+});
+
+input.addEventListener("keydown", (ev) => {
+  if (ev.key === "ArrowUp" && histPos > 0) {
+    histPos--;
+  } else if (ev.key === "ArrowDown" && histPos < history.length) {
+    histPos++;
+  } else {
+    return;
+  }
+  ev.preventDefault();
+  input.value = history[histPos] ?? "";
+  input.setSelectionRange(input.value.length, input.value.length);
+});
+
+again.addEventListener("click", newGame);
+
+const THEME_KEY = "myth_adventure.theme";
+for (const radio of document.querySelectorAll('#looks input[name="theme"]')) {
+  radio.checked = radio.value === document.documentElement.dataset.theme;
+  radio.addEventListener("change", () => {
+    document.documentElement.dataset.theme = radio.value;
+    localStorage.setItem(THEME_KEY, radio.value);
+    if (!input.disabled) input.focus();
+  });
+}
+
+boot().catch((err) => {
+  append("\n\nCould not start the game: " + err + "\n", "sys");
+  console.error(err);
+});
+</script>
+</body>
+</html>

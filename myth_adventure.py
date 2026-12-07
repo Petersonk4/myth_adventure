@@ -1036,7 +1036,7 @@ def handle(line):
     return True
 
 
-def main():
+def intro():
     say("=" * 60)
     say("ANOTHER FINE REFUND\nA MythAdventures fan game")
     say("=" * 60)
@@ -1046,6 +1046,10 @@ def main():
     aahz("Nobody swindles a Pervect, kid. We're going to Deva and getting my money back. "
          "First, find my hopper. It's in Garkin's chest somewhere.")
     say("(Type 'help' for commands, or 'hint' to ask Aahz.)\n")
+
+
+def main():
+    intro()
     look()
     while True:
         try:
