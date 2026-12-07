@@ -27,6 +27,7 @@ Then open <http://localhost:8000/> (it forwards to `/web/`). The first load down
 - The browser and terminal versions run the same game code. The page never calls `main()` or `input()`: JavaScript sends each command to `handle()` through `web/shell.py`, which captures what the game prints and does the per-turn bookkeeping that `main()` does in the terminal.
 - `save` / `load` use the game's normal `myth_save.json`. The page copies that file to `localStorage`, so a save survives a page reload. Each browser keeps its own save.
 - Use up/down arrows for command history. **Play again** appears after you quit or win.
+- The **Screen** picker beside the game changes the look: *Default* (warm dark), *Green phosphor* and *Amber phosphor* (monochrome terminals, green or amber text on black), or *TRS-80 CoCo* (dark text on the Color Computer's green screen, with a black border). The browser remembers your choice. On narrow screens the picker moves above the game.
 
 ## Tech stack
 
@@ -36,7 +37,7 @@ Then open <http://localhost:8000/> (it forwards to `/web/`). The first load down
 
 ## Tests
 
-`tests/test_web.py` is a headless browser test. It serves the repo locally, plays a few moves, saves, reloads the page, loads the save and checks the inventory, then quits and starts a new game. It needs network access for the CDN.
+`tests/test_web.py` is a headless browser test. It serves the repo locally, plays a few moves, saves, switches the screen look, reloads the page (checking the look stuck), loads the save and checks the inventory, then quits and starts a new game. It needs network access for the CDN.
 
 ```
 uv run --with playwright python tests/test_web.py

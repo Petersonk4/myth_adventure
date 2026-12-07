@@ -1,8 +1,9 @@
 """Headless browser test for the Pyodide version (web/index.html).
 
 Serves the repository on a local port, then plays a few moves, saves,
-reloads the page, loads the save, checks the inventory came back, quits and
-starts a new game with "Play again".
+switches the screen look, reloads the page, checks the look stuck, loads
+the save, checks the inventory came back, quits and starts a new game
+with "Play again".
 
 Needs network access (Pyodide comes from the jsDelivr CDN) and Playwright:
 
@@ -81,8 +82,16 @@ def main():
         cmd.press("ArrowDown")
         expect(cmd).to_have_value("")
 
+        # Switch to the green-screen look; it should survive the reload.
+        html = page.locator("html")
+        expect(html).to_have_attribute("data-theme", "default")
+        page.check('#looks input[value="green"]')
+        expect(html).to_have_attribute("data-theme", "green")
+
         # Reload: the in-memory filesystem is gone, the localStorage copy is not.
         page.reload()
+        expect(html).to_have_attribute("data-theme", "green")
+        expect(page.locator('#looks input[value="green"]')).to_be_checked()
         expect(cmd).to_be_enabled(timeout=BOOT_TIMEOUT)
         send("i", "You carry: nothing.")
         send("load", "Game loaded.")
