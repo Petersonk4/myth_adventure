@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Another Fine Refund</title>
+<style>
+  :root {
+    --bg: #1b1a17;
+    --fg: #e8e2d0;
+    --dim: #9a937f;
+    --accent: #e0a84a;
+    --panel: #24221e;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font: 15px/1.45 ui-monospace, "SFMono-Regular", "DejaVu Sans Mono", Menlo, Consolas, monospace;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  main {
+    width: 100%;
+    max-width: calc(80ch + 4rem);  /* the game wraps at 78 columns */
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    padding: 1rem;
+  }
+  #log {
+    flex: 1;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    padding: 0.75rem 1rem;
+    background: var(--panel);
+    border-radius: 6px;
+  }
+  #log .cmd { color: var(--accent); }
+  #log .sys { color: var(--dim); font-style: italic; }
+  form {
+    display: flex;
+    gap: 0.5rem;
+    margin-top: 0.75rem;
+    align-items: center;
+  }
+  form label { color: var(--accent); }
+  #cmd, button {
+    font: inherit;
+    color: var(--fg);
+    background: var(--panel);
+    border: 1px solid #4a463d;
+    border-radius: 4px;
+    padding: 0.4rem 0.6rem;
+  }
+  #cmd { flex: 1; }
+  #cmd:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  button { cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <div id="log" role="log" aria-live="polite"><span class="sys">Loading Python (Pyodide)... this takes a few seconds the first time.</span></div>
+  <form id="prompt" autocomplete="off">
+    <label for="cmd">&gt;</label>
+    <input id="cmd" type="text" spellcheck="false" autocapitalize="off" disabled
+           aria-label="Command" placeholder="type a command, e.g. help">
+    <button id="again" type="button" hidden>Play again</button>
+  </form>
+</main>
+
+<!-- Pinned Pyodide release; bump the version in both places together. -->
+<script src="https://cdn.jsdelivr.net/pyodide/v314.0.8/full/pyodide.js"></script>
+<script>
+const PYODIDE_INDEX = "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/";
+const SAVE_KEY = "myth_adventure.myth_save.json";
+
+const log = document.getElementById("log");
+const input = document.getElementById("cmd");
+const form = document.getElementById("prompt");
+const again = document.getElementById("again");
+
+const history = [];
+let histPos = 0;
+let shell = null;
+
+function append(text, cls) {
+  const span = document.createElement("span");
+  if (cls) span.className = cls;
+  span.textContent = text;
+  log.appendChild(span);
+  log.scrollTop = log.scrollHeight;
+}
+
+// Copy the game's save file from Pyodide's in-memory filesystem to
+// localStorage, so a save survives a page reload.
+function mirrorSave() {
+  const text = shell.read_save();
+  if (text != null && text !== localStorage.getItem(SAVE_KEY)) {
+    localStorage.setItem(SAVE_KEY, text);
+  }
+}
+
+function setPlaying(playing) {
+  input.disabled = !playing;
+  again.hidden = playing;
+  (playing ? input : again).focus();
+}
+
+function newGame() {
+  log.textContent = "";
+  append(shell.start());
+  setPlaying(true);
+}
+
+async function fetchText(url) {
+  const resp = await fetch(url);
+  if (!resp.ok) throw new Error(`${url}: HTTP ${resp.status}`);
+  return resp.text();
+}
+
+async function boot() {
+  const pyodide = await loadPyodide({ indexURL: PYODIDE_INDEX });
+  const [game, shellSrc] = await Promise.all([
+    fetchText("../myth_adventure.py"),
+    fetchText("shell.py"),
+  ]);
+  const dir = "/home/pyodide/game";
+  pyodide.FS.mkdirTree(dir);
+  pyodide.FS.writeFile(`${dir}/myth_adventure.py`, game);
+  pyodide.FS.writeFile(`${dir}/shell.py`, shellSrc);
+  pyodide.runPython(`import os, sys; sys.path.insert(0, ${JSON.stringify(dir)}); os.chdir(${JSON.stringify(dir)})`);
+  shell = pyodide.pyimport("shell");
+
+  const saved = localStorage.getItem(SAVE_KEY);
+  if (saved != null) shell.write_save(saved);
+
+  newGame();
+}
+
+form.addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  if (input.disabled) return;
+  const line = input.value;
+  input.value = "";
+  if (line.trim()) history.push(line);
+  histPos = history.length;
+
+  append("\n> " + line + "\n", "cmd");
+  const result = shell.handle_line(line);
+  const [text, alive] = result.toJs();
+  result.destroy();
+  append(text);
+  mirrorSave();
+  if (!alive) {
+    append("\n[Game over. Press Play again to start a new game.]\n", "sys");
+    setPlaying(false);
+  }
+});
+
+input.addEventListener("keydown", (ev) => {
+  if (ev.key === "ArrowUp" && histPos > 0) {
+    histPos--;
+  } else if (ev.key === "ArrowDown" && histPos < history.length) {
+    histPos++;
+  } else {
+    return;
+  }
+  ev.preventDefault();
+  input.value = history[histPos] ?? "";
+  input.setSelectionRange(input.value.length, input.value.length);
+});
+
+again.addEventListener("click", newGame);
+
+boot().catch((err) => {
+  append("\n\nCould not start the game: " + err + "\n", "sys");
+  console.error(err);
+});
+</script>
+</body>
+</html>
